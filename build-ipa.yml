@@ -1,0 +1,55 @@
+name: Build StikSound LiveContainer IPA
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-ipa:
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build unsigned ARM64 .app for iOS
+        run: |
+          xcodebuild \
+            -project StikSoundiOS.xcodeproj \
+            -scheme StikSoundiOS \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            ARCHS=arm64 \
+            ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            clean build
+
+      - name: Package unsigned .ipa for LiveContainer
+        run: |
+          APP_PATH="build/Build/Products/Release-iphoneos/StikSoundiOS.app"
+          if [ ! -d "$APP_PATH" ]; then
+            echo "Error: $APP_PATH not found"
+            exit 1
+          fi
+          mkdir -p Payload
+          cp -r "$APP_PATH" Payload/
+          zip -qry StikSound-iOS-LiveContainer.ipa Payload
+          ls -lh StikSound-iOS-LiveContainer.ipa
+
+      - name: Upload IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: StikSound-iOS-LiveContainer-IPA
+          path: StikSound-iOS-LiveContainer.ipa
+          retention-days: 30
